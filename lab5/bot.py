@@ -1,41 +1,11 @@
-import json
 import os
+from getpass import getpass
 import sys
-from urllib.request import urlopen
+from pathlib import Path
 
-
-def api(method, **params):
-    token = os.environ["BOT_TOKEN"]
-    url = f"https://api.telegram.org/bot{token}/{method}"
-    from urllib.request import Request
-    request = Request(url, data=json.dumps(params).encode(),
-                      headers={"Content-Type": "application/json"})
-    with urlopen(request, timeout=40) as response:
-        return json.load(response)["result"]
-
-
-def run():
-    if "--demo" in sys.argv:
-        for text in DEMO:
-            answer, buttons = reply((1, 1), text)
-            print(">", text)
-            print(answer, "|", " / ".join(buttons))
-        return
-    if not os.getenv("BOT_TOKEN"):
-        sys.exit("Задайте BOT_TOKEN или добавьте --demo")
-    offset = 0
-    while True:
-        updates = api("getUpdates", offset=offset, timeout=25)
-        for update in updates:
-            offset = update["update_id"] + 1
-            msg = update.get("message", {})
-            if "text" not in msg or "from" not in msg:
-                continue
-            chat = msg["chat"]["id"]
-            answer, buttons = reply((chat, msg["from"]["id"]), msg["text"])
-            keyboard = [[{"text": label}] for label in buttons]
-            api("sendMessage", chat_id=chat, text=answer,
-                reply_markup={"keyboard": keyboard, "resize_keyboard": True})
+from dotenv import load_dotenv
+from telegram import ReplyKeyboardMarkup, Update
+from telegram.ext import Application, CommandHandler, MessageHandler, filters
 
 
 TIPS = {
@@ -50,5 +20,43 @@ def reply(user, text):
     return TIPS.get(text, "Выберите коллекцию Python"), list(TIPS)
 
 
+async def handle(update: Update, context):
+    # Один и тот же обработчик принимает команды и нажатия кнопок.
+    user = (update.effective_chat.id, update.effective_user.id)
+    text = update.effective_message.text
+    if text.startswith("/"):
+        text = text.split("@")[0]
+    answer, buttons = reply(user, text)
+    keyboard = ReplyKeyboardMarkup([[x] for x in buttons], resize_keyboard=True)
+    await update.effective_message.reply_text(answer, reply_markup=keyboard)
+
+
+def build(token, request=None):
+    builder = Application.builder().token(token)
+    if request is not None:
+        builder.request(request)
+    app = builder.build()
+    app.add_handler(CommandHandler(["start", "cancel"], handle))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
+    return app
+
+
+def main():
+    if "--demo" in sys.argv:
+        for text in DEMO:
+            answer, buttons = reply((1, 1), text)
+            print(">", text)
+            print(answer, "|", " / ".join(buttons))
+        return
+    # Токен хранится только на компьютере владельца.
+    load_dotenv(Path(__file__).with_name(".env"))
+    token = os.getenv("BOT_TOKEN")
+    if not token:
+        token = getpass("Токен от BotFather: ").strip()
+    if not token:
+        sys.exit("Токен не введён")
+    build(token).run_polling()
+
+
 if __name__ == "__main__":
-    run()
+    main()

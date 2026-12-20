@@ -1,7 +1,7 @@
 class Unique:
-    def __init__(self, items, *, ignore_case=False):
+    def __init__(self, items, **kwargs):
         self.items = iter(items)
-        self.ignore_case = ignore_case
+        self.ignore_case = kwargs.get("ignore_case", False)
         self.seen = set()
 
     def __iter__(self):
@@ -20,3 +20,4 @@ class Unique:
 if __name__ == "__main__":
     print(list(Unique(iter("aAbBa"), ignore_case=True)))
     print(list(Unique([1, 2, 1, 3])))
+

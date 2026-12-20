@@ -29,13 +29,13 @@ def ending_ov(procedures, databases):
 
 
 def averages(procedures, databases):
-    """Д2. Среднее время в основной базе, по возрастанию."""
+    """Д2. Среднее время в основной базе, по убыванию."""
     result = []
     for db in databases:
         times = [p.time_ms for p in procedures if p.database_id == db.id]
         if times:
             result.append((db.name, sum(times) / len(times)))
-    return sorted(result, key=lambda row: row[1])
+    return sorted(result, key=lambda row: row[1], reverse=True)
 
 
 def starting_a(procedures, databases, deployments):
@@ -56,10 +56,14 @@ deployments = [Deployment(p.id, p.database_id) for p in procedures]
 deployments.append(Deployment(1, 3))
 
 
+def main():
+    print("Задание Д1")
+    print(ending_ov(procedures, databases))
+    print("Задание Д2")
+    print(averages(procedures, databases))
+    print("Задание Д3")
+    print(starting_a(procedures, databases, deployments))
+
+
 if __name__ == "__main__":
-    for name, db in ending_ov(procedures, databases):
-        print("Д1", name, "-", db)
-    for db, avg in averages(procedures, databases):
-        print("Д2", db, "-", avg, "мс")
-    for db, names in starting_a(procedures, databases, deployments).items():
-        print("Д3", db, "-", ", ".join(names))
+    main()
